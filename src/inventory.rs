@@ -72,6 +72,7 @@ impl CpuInventory {
             let c: Vec<String> = self.cores.iter().map(|g| format!("{} x{}", g.name, g.count)).collect();
             s.push_str(&format!("cores: {}\n", c.join(", ")));
         }
+        s.push_str(&crate::memory::memory().summary());
         s
     }
 
@@ -88,12 +89,13 @@ impl CpuInventory {
         let cores: Vec<String> = self.cores.iter().map(|g| format!("{{\"name\":\"{}\",\"count\":{}}}", esc(&g.name), g.count)).collect();
         let raw: Vec<String> = self.raw_flags.iter().map(|r| format!("\"{}\"", esc(r))).collect();
         format!(
-            "{{\"arch\":\"{}\",\"source\":\"{}\",\"features\":[{}],\"cores\":[{}],\"raw_flags\":[{}]}}",
+            "{{\"arch\":\"{}\",\"source\":\"{}\",\"features\":[{}],\"cores\":[{}],\"raw_flags\":[{}],\"memory\":{}}}",
             self.arch,
             self.source,
             feats.join(","),
             cores.join(","),
-            raw.join(",")
+            raw.join(","),
+            crate::memory::memory().to_json()
         )
     }
 }

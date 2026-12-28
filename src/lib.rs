@@ -44,6 +44,7 @@ mod bytes;
 mod caps;
 mod gather;
 mod inventory;
+mod memory;
 mod gf;
 mod isa;
 mod math;
@@ -54,6 +55,7 @@ mod android_jni;
 pub use bytes::{count_byte, count_byte_scalar, find_byte, find_byte_scalar, selected_byte_impl, ByteImpl};
 pub use caps::{cap_isa, detect, vendor_family, CpuCapabilities, CpuVendor};
 pub use inventory::{inventory, CoreGroup, CpuInventory, FeatureStatus};
+pub use memory::{memory, memory_now, MemoryInfo};
 pub use isa::{
     avx512_opt_in, implemented_features, isa_summary, select, Feature, FeatureSet, IsaProfile,
     ALL_FEATURES, ALL_PROFILES,

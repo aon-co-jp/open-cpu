@@ -379,3 +379,8 @@ Record the baseline, identical input, observed difference and reversal condition
 2. Add optional fields, aliases or operations first while preserving existing callers.
 3. Run tests and schema compatibility checks, and measure use of deprecated contracts.
 4. Propose removal separately, only after confirming zero usage and a documented migration path.
+
+## 実メモリー・仮想メモリーの表示(2026-12-28)
+**日本語**: `inventory()` の表示(`summary()`・`to_json()`)に、実メモリー(物理)と仮想メモリー(スワップ/ページファイル)を追加。`open_cpu::memory()`(初回のみ取得)と `memory_now()`(再取得)でも読める。Linux/Android は `/proc/meminfo`、Windows は `GlobalMemoryStatusEx`(仮想 = ページファイル総量 − 物理。タスクマネージャーのコミット値の近似)、他の OS は取得せず「不明」(推測しない)。依存クレートなし。`cargo run --release --example inventory` で表示。**正直な限界**: Linux 実機でテスト47+5件成功、Windows は `x86_64-pc-windows-gnu` でビルドが通っただけで、実機での値は未確認。macOS は未対応。
+## Real and virtual memory display (2026-12-28)
+**English**: `inventory()` output (`summary()`, `to_json()`) now includes real (physical) and virtual (swap / page file) memory. Also available as `open_cpu::memory()` (read once) and `memory_now()` (read again). Linux/Android read `/proc/meminfo`; Windows uses `GlobalMemoryStatusEx` (virtual = page-file total minus physical, an approximation of Task Manager's commit figure); other OS report "unknown" (nothing is guessed). No dependencies. Show it with `cargo run --release --example inventory`. **Honest limits**: tests pass on Linux (47 + 5); on Windows it only builds for `x86_64-pc-windows-gnu`, real values not yet checked on hardware. macOS is not supported yet.
