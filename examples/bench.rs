@@ -31,6 +31,42 @@ fn main() {
 
     let caps = open_cpu::detect();
 
+    // --- neon(スマホ等)。結果がスカラーと一致することも確かめる ---
+    #[cfg(target_arch = "aarch64")]
+    if std::arch::is_aarch64_feature_detected!("neon") {
+        let mut check = vec![0u8; LEN];
+        let mut got = vec![0u8; LEN];
+        open_cpu::gf_mul_parity_scalar(&mut check, &src, factor);
+        unsafe { open_cpu::gf_mul_parity_neon(&mut got, &src, factor) };
+        assert!(check == got, "neon gf mismatch");
+        let t = Instant::now();
+        for _ in 0..ITERS {
+            unsafe { open_cpu::gf_mul_parity_neon(&mut dst, &src, factor) };
+        }
+        let e = t.elapsed().as_secs_f64();
+        println!(
+            "neon     : {:>8.3} ms  {:>8.2} MiB/s  ({:.2}x vs scalar, result matches)",
+            e * 1000.0,
+            bytes / e / (1024.0 * 1024.0),
+            scalar / e
+        );
+        let t = Instant::now();
+        for _ in 0..ITERS {
+            unsafe { open_cpu::gf_mul_pow2_xor_neon(&mut dst, &src, 1) };
+        }
+        let e = t.elapsed().as_secs_f64();
+        let mut a = src.clone();
+        let mut b = src.clone();
+        open_cpu::gf_mul_pow2_xor_scalar(&mut a, &check, 1);
+        unsafe { open_cpu::gf_mul_pow2_xor_neon(&mut b, &check, 1) };
+        assert!(a == b, "neon horner mismatch");
+        println!(
+            "neon horner: {:>8.3} ms  {:>9.2} MiB/s  (result matches)",
+            e * 1000.0,
+            bytes / e / (1024.0 * 1024.0)
+        );
+    }
+
     // --- pclmulqdq ---
     #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
     if caps.pclmulqdq && caps.ssse3 {

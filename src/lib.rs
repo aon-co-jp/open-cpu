@@ -74,6 +74,8 @@ pub use gf::{
 
 #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
 pub use gf::{gf_mul_parity_avx2, gf_mul_parity_avx512, gf_mul_parity_pclmul};
+#[cfg(target_arch = "aarch64")]
+pub use gf::{gf_mul_parity_neon, gf_mul_pow2_xor_neon};
 
 pub use gather::{gather_u8, gather_u8_scalar};
 #[cfg(target_arch = "x86_64")]

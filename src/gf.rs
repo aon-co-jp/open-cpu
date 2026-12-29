@@ -28,6 +28,9 @@ pub enum GfImpl {
     /// **未検証**: 開発機(AMD Ryzen 9 3950X)は AVX-512 非搭載のため、
     /// このコードパスはコンパイル確認のみで実行検証されていない。
     Avx512,
+    /// aarch64 NEON の `tbl` split-table 実装(16 byte/iter)。
+    /// 実機で確認するまで `OPEN_CPU_ENABLE_NEON_GF=1` の opt-in のみ。
+    Neon,
 }
 
 // ---------------------------------------------------------------------------
@@ -129,6 +132,10 @@ pub fn selected_impl() -> GfImpl {
             return GfImpl::Pclmul;
         }
     }
+    #[cfg(target_arch = "aarch64")]
+    if neon_opt_in() && std::arch::is_aarch64_feature_detected!("neon") {
+        return GfImpl::Neon;
+    }
     let _ = c;
     GfImpl::Scalar
 }
@@ -138,6 +145,13 @@ fn avx512_opt_in() -> bool {
     use std::sync::OnceLock;
     static V: OnceLock<bool> = OnceLock::new();
     *V.get_or_init(|| std::env::var("OPEN_CPU_ENABLE_AVX512").as_deref() == Ok("1"))
+}
+
+#[cfg(target_arch = "aarch64")]
+fn neon_opt_in() -> bool {
+    use std::sync::OnceLock;
+    static V: OnceLock<bool> = OnceLock::new();
+    *V.get_or_init(|| std::env::var("OPEN_CPU_ENABLE_NEON_GF").as_deref() == Ok("1"))
 }
 
 /// `dst[i] ^= src[i]`(RAID6 の P パリティ蓄積)。
@@ -233,6 +247,11 @@ pub fn gf_mul_pow2_xor(acc: &mut [u8], src: &[u8], times: u32) {
             }
             return;
         }
+    }
+    #[cfg(target_arch = "aarch64")]
+    if selected_impl() == GfImpl::Neon {
+        unsafe { gf_mul_pow2_xor_neon(acc, src, times) };
+        return;
     }
     gf_mul_pow2_xor_scalar(acc, src, times);
 }
@@ -345,7 +364,8 @@ pub fn gf_mul_parity(dst: &mut [u8], src: &[u8], factor: u8) {
         GfImpl::Avx2 => unsafe { gf_mul_parity_avx2(dst, src, factor) },
         #[cfg(any(target_arch = "x86", target_arch = "x86_64"))]
         GfImpl::Avx512 => unsafe { gf_mul_parity_avx512(dst, src, factor) },
-        #[cfg(not(any(target_arch = "x86", target_arch = "x86_64")))]
+        #[cfg(target_arch = "aarch64")]
+        GfImpl::Neon => unsafe { gf_mul_parity_neon(dst, src, factor) },
         _ => gf_mul_parity_scalar(dst, src, factor),
     }
 }
@@ -357,6 +377,63 @@ pub fn gf_mul_parity_scalar(dst: &mut [u8], src: &[u8], factor: u8) {
     for (d, &s) in dst.iter_mut().zip(src.iter()) {
         *d ^= t.lo[(s & 0x0f) as usize] ^ t.hi[(s >> 4) as usize];
     }
+}
+
+// ---------------------------------------------------------------------------
+// aarch64 NEON 実装
+// ---------------------------------------------------------------------------
+
+/// [`gf_mul_parity`] の NEON 実装(16 byte/iter、端数はスカラー)。
+///
+/// # Safety
+/// 呼び出し元は NEON が利用可能であることを保証すること。
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "neon")]
+pub unsafe fn gf_mul_parity_neon(dst: &mut [u8], src: &[u8], factor: u8) {
+    use std::arch::aarch64::*;
+    assert_eq!(dst.len(), src.len());
+    let t = split_table(factor);
+    let done = dst.len() / 16 * 16;
+    unsafe {
+        let tl = vld1q_u8(t.lo.as_ptr());
+        let th = vld1q_u8(t.hi.as_ptr());
+        let mask = vdupq_n_u8(0x0f);
+        for off in (0..done).step_by(16) {
+            let s = vld1q_u8(src.as_ptr().add(off));
+            let prod = veorq_u8(
+                vqtbl1q_u8(tl, vandq_u8(s, mask)),
+                vqtbl1q_u8(th, vshrq_n_u8::<4>(s)),
+            );
+            let d = vld1q_u8(dst.as_ptr().add(off));
+            vst1q_u8(dst.as_mut_ptr().add(off), veorq_u8(d, prod));
+        }
+    }
+    gf_mul_parity_scalar(&mut dst[done..], &src[done..], factor);
+}
+
+/// [`gf_mul_pow2_xor`] の NEON 実装(16 byte/iter、端数はスカラー)。
+///
+/// # Safety
+/// 呼び出し元は NEON が利用可能であることを保証すること。
+#[cfg(target_arch = "aarch64")]
+#[target_feature(enable = "neon")]
+pub unsafe fn gf_mul_pow2_xor_neon(acc: &mut [u8], src: &[u8], times: u32) {
+    use std::arch::aarch64::*;
+    assert_eq!(acc.len(), src.len());
+    let done = acc.len() / 16 * 16;
+    unsafe {
+        let poly = vdupq_n_u8(0x1d);
+        for off in (0..done).step_by(16) {
+            let mut a = vld1q_u8(acc.as_ptr().add(off));
+            for _ in 0..times {
+                let high = vcgeq_u8(a, vdupq_n_u8(0x80));
+                a = veorq_u8(vshlq_n_u8::<1>(a), vandq_u8(high, poly));
+            }
+            let s = vld1q_u8(src.as_ptr().add(off));
+            vst1q_u8(acc.as_mut_ptr().add(off), veorq_u8(a, s));
+        }
+    }
+    gf_mul_pow2_xor_scalar(&mut acc[done..], &src[done..], times);
 }
 
 // ---------------------------------------------------------------------------
@@ -677,6 +754,28 @@ mod tests {
     fn avx512_not_selected_without_support() {
         if !detect().avx512f {
             assert_ne!(selected_impl(), GfImpl::Avx512);
+        }
+    }
+
+    #[cfg(target_arch = "aarch64")]
+    #[test]
+    fn neon_matches_scalar() {
+        for len in [0usize, 1, 15, 16, 17, 31, 33, 100, 4096, 4097] {
+            let src = sample(len);
+            for factor in 0..=255u8 {
+                let mut a = sample(len);
+                let mut b = a.clone();
+                gf_mul_parity_scalar(&mut a, &src, factor);
+                unsafe { gf_mul_parity_neon(&mut b, &src, factor) };
+                assert_eq!(a, b, "len={len} factor={factor}");
+            }
+            for times in [0u32, 1, 2, 7] {
+                let mut a: Vec<u8> = src.iter().map(|x| x.wrapping_mul(31)).collect();
+                let mut b = a.clone();
+                gf_mul_pow2_xor_scalar(&mut a, &src, times);
+                unsafe { gf_mul_pow2_xor_neon(&mut b, &src, times) };
+                assert_eq!(a, b, "len={len} times={times}");
+            }
         }
     }
 
