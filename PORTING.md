@@ -391,3 +391,7 @@ Record the baseline, identical input, observed difference and reversal condition
 
 **日本語(2026-12-30 実機)**: Android スマホで NEON 版の結果がスカラーと一致(4 MiB、係数 0x8d と ×2)。通常版の 4.80 倍(849 → 4074 MiB/s)。既定で選ぶように変更し、環境変数は廃止。端数の長さと全係数の確認はエミュレーターのみ。
 **English (2026-12-30, hardware)**: NEON results matched scalar on an Android phone (4 MiB, factor 0x8d and ×2), 4.80x faster (849 → 4074 MiB/s). Now selected by default; the environment variable is removed. Tail lengths and all factors were checked under emulation only.
+
+## スマホ計測と作業プログラム (2026-12-30) / Phone results and worker
+- 日本語: Android(A78×4+A55×4、メモリー11.2GiB)で open-cpu を実測。NEON の RAID 用計算は1コアで約4.8倍、4コアが最速(23,686 MiB/s、内積33.4 GFLOP/s)で7コアは低下。スマホに任せる仕事は4本まで。処理の優先順は PC、スマホ、クラウド(重い仕事はスマホに回さない)。作業プログラムは aruaru-llm の `experiments/pyserver/worker.py`(軽い仕事のみ、https サーバー未公開)。
+- English: open-cpu measured on an Android phone (4x A78 + 4x A55, 11.2 GiB). NEON GF math is about 4.8x faster on one core; 4 threads were fastest (23,686 MiB/s, dot 33.4 GFLOP/s), 7 were slower, so use at most 4 on the phone. Priority: PC, phone, cloud (no heavy jobs on phones). Worker: aruaru-llm `experiments/pyserver/worker.py` (light jobs only; no https server published yet).
