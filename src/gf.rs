@@ -29,7 +29,7 @@ pub enum GfImpl {
     /// このコードパスはコンパイル確認のみで実行検証されていない。
     Avx512,
     /// aarch64 NEON の `tbl` split-table 実装(16 byte/iter)。
-    /// 実機で確認するまで `OPEN_CPU_ENABLE_NEON_GF=1` の opt-in のみ。
+    /// Android スマホの実機で一致を確認(2026-12-30)。
     Neon,
 }
 
@@ -133,7 +133,7 @@ pub fn selected_impl() -> GfImpl {
         }
     }
     #[cfg(target_arch = "aarch64")]
-    if neon_opt_in() && std::arch::is_aarch64_feature_detected!("neon") {
+    if std::arch::is_aarch64_feature_detected!("neon") {
         return GfImpl::Neon;
     }
     let _ = c;
@@ -145,13 +145,6 @@ fn avx512_opt_in() -> bool {
     use std::sync::OnceLock;
     static V: OnceLock<bool> = OnceLock::new();
     *V.get_or_init(|| std::env::var("OPEN_CPU_ENABLE_AVX512").as_deref() == Ok("1"))
-}
-
-#[cfg(target_arch = "aarch64")]
-fn neon_opt_in() -> bool {
-    use std::sync::OnceLock;
-    static V: OnceLock<bool> = OnceLock::new();
-    *V.get_or_init(|| std::env::var("OPEN_CPU_ENABLE_NEON_GF").as_deref() == Ok("1"))
 }
 
 /// `dst[i] ^= src[i]`(RAID6 の P パリティ蓄積)。
