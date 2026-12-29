@@ -185,6 +185,29 @@ impl CpuCapabilities {
                 v.push(name);
             }
         }
+        #[cfg(target_arch = "aarch64")]
+        {
+            use std::arch::is_aarch64_feature_detected as has;
+            for (name, on) in [
+                ("neon", has!("neon")),
+                ("aes", has!("aes")),
+                ("pmull", has!("pmull")),
+                ("sha2", has!("sha2")),
+                ("sha3", has!("sha3")),
+                ("crc", has!("crc")),
+                ("lse", has!("lse")),
+                ("dotprod", has!("dotprod")),
+                ("fp16", has!("fp16")),
+                ("i8mm", has!("i8mm")),
+                ("bf16", has!("bf16")),
+                ("sve", has!("sve")),
+                ("sve2", has!("sve2")),
+            ] {
+                if on {
+                    v.push(name);
+                }
+            }
+        }
         if v.is_empty() {
             "(none)".to_string()
         } else {
