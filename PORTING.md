@@ -388,3 +388,6 @@ Record the baseline, identical input, observed difference and reversal condition
 ## ARM の機能表示と GF 計算の NEON 版(2026-12-30)
 **日本語**: aarch64 で検出した機能を要約に表示し、`gf_mul_parity` と `gf_mul_pow2_xor` の NEON 版を追加。エミュレーター(qemu)で全長さ・全係数がスカラーと一致(実機は未確認)。実機で確認するまで `OPEN_CPU_ENABLE_NEON_GF=1` のときだけ選ばれる。`cargo run --release --example bench` が実機で一致確認と計測を行う。
 **English**: aarch64 features now appear in the summary, and NEON versions of `gf_mul_parity` and `gf_mul_pow2_xor` were added. They match the scalar code under emulation (qemu); not yet verified on hardware, so they are used only with `OPEN_CPU_ENABLE_NEON_GF=1`. The bench example checks the results and measures on the device.
+
+**日本語(2026-12-30 実機)**: Android スマホで NEON 版の結果がスカラーと一致(4 MiB、係数 0x8d と ×2)。通常版の 4.80 倍(849 → 4074 MiB/s)。既定で選ぶように変更し、環境変数は廃止。端数の長さと全係数の確認はエミュレーターのみ。
+**English (2026-12-30, hardware)**: NEON results matched scalar on an Android phone (4 MiB, factor 0x8d and ×2), 4.80x faster (849 → 4074 MiB/s). Now selected by default; the environment variable is removed. Tail lengths and all factors were checked under emulation only.
