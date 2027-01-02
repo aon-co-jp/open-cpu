@@ -395,3 +395,8 @@ Record the baseline, identical input, observed difference and reversal condition
 ## スマホ計測と作業プログラム (2026-12-30) / Phone results and worker
 - 日本語: Android(A78×4+A55×4、メモリー11.2GiB)で open-cpu を実測。NEON の RAID 用計算は1コアで約4.8倍、4コアが最速(23,686 MiB/s、内積33.4 GFLOP/s)で7コアは低下。スマホに任せる仕事は4本まで。処理の優先順は PC、スマホ、クラウド(重い仕事はスマホに回さない)。作業プログラムは aruaru-llm の `experiments/pyserver/worker.py`(軽い仕事のみ、https サーバー未公開)。
 - English: open-cpu measured on an Android phone (4x A78 + 4x A55, 11.2 GiB). NEON GF math is about 4.8x faster on one core; 4 threads were fastest (23,686 MiB/s, dot 33.4 GFLOP/s), 7 were slower, so use at most 4 on the phone. Priority: PC, phone, cloud (no heavy jobs on phones). Worker: aruaru-llm `experiments/pyserver/worker.py` (light jobs only; no https server published yet).
+
+## 2027-01-02 スマホ調査の追加 / Phone inventory
+
+日本語: `src/mobile.rs` を追加、コア名を Linux の cputype.h に合わせて追加。次は M06 と OPPO の実機出力を確認する。
+English: added `src/mobile.rs` and newer core IDs from Linux cputype.h. Next: check real output on M06 and OPPO.
