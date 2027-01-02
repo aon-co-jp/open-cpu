@@ -72,6 +72,7 @@ impl CpuInventory {
             let c: Vec<String> = self.cores.iter().map(|g| format!("{} x{}", g.name, g.count)).collect();
             s.push_str(&format!("cores: {}\n", c.join(", ")));
         }
+        s.push_str(&crate::mobile::mobile().summary());
         s.push_str(&crate::memory::memory().summary());
         s
     }
@@ -89,12 +90,13 @@ impl CpuInventory {
         let cores: Vec<String> = self.cores.iter().map(|g| format!("{{\"name\":\"{}\",\"count\":{}}}", esc(&g.name), g.count)).collect();
         let raw: Vec<String> = self.raw_flags.iter().map(|r| format!("\"{}\"", esc(r))).collect();
         format!(
-            "{{\"arch\":\"{}\",\"source\":\"{}\",\"features\":[{}],\"cores\":[{}],\"raw_flags\":[{}],\"memory\":{}}}",
+            "{{\"arch\":\"{}\",\"source\":\"{}\",\"features\":[{}],\"cores\":[{}],\"raw_flags\":[{}],\"mobile\":{},\"memory\":{}}}",
             self.arch,
             self.source,
             feats.join(","),
             cores.join(","),
             raw.join(","),
+            crate::mobile::mobile().to_json(),
             crate::memory::memory().to_json()
         )
     }
@@ -165,6 +167,7 @@ pub(crate) fn arm_core_name(implementer: u32, part: u32) -> String {
             0x803 => "Kryo 3xx Silver (Cortex-A55 based)",
             0x804 => "Kryo 4xx Gold (Cortex-A76 based)",
             0x805 => "Kryo 4xx Silver (Cortex-A55 based)",
+            0x001 | 0x002 => "Qualcomm Oryon",
             _ => "",
         };
         if !q.is_empty() {
@@ -179,6 +182,9 @@ pub(crate) fn arm_core_name(implementer: u32, part: u32) -> String {
         0xd47 => "Cortex-A710", 0xd48 => "Cortex-X2", 0xd49 => "Neoverse-N2", 0xd4a => "Neoverse-E1",
         0xd4b => "Cortex-A78C", 0xd4d => "Cortex-A715", 0xd4e => "Cortex-X3", 0xd80 => "Cortex-A520",
         0xd81 => "Cortex-A720", 0xd82 => "Cortex-X4", 0xd85 => "Cortex-X925", 0xd87 => "Cortex-A725",
+        0xd4c => "Cortex-X1C", 0xd4f => "Neoverse-V2", 0xd84 => "Neoverse-V3", 0xd88 => "Cortex-A520AE",
+        0xd89 => "Cortex-A720AE", 0xd8a => "C1-Nano", 0xd8b => "C1-Pro", 0xd8c => "C1-Ultra", 0xd8e => "Neoverse-N3",
+        0xd8f => "Cortex-A320", 0xd90 => "C1-Premium",
         other => return format!("ARM implementer 0x{implementer:x} part 0x{other:x}"),
     }
     .to_string()

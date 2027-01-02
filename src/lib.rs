@@ -45,6 +45,7 @@ mod caps;
 mod gather;
 mod inventory;
 mod memory;
+mod mobile;
 mod gf;
 mod isa;
 mod math;
@@ -56,6 +57,7 @@ pub use bytes::{count_byte, count_byte_scalar, find_byte, find_byte_scalar, sele
 pub use caps::{cap_isa, detect, vendor_family, CpuCapabilities, CpuVendor};
 pub use inventory::{inventory, CoreGroup, CpuInventory, FeatureStatus};
 pub use memory::{memory, memory_now, MemoryInfo};
+pub use mobile::{mobile, MobileInfo};
 pub use isa::{
     avx512_opt_in, implemented_features, isa_summary, select, Feature, FeatureSet, IsaProfile,
     ALL_FEATURES, ALL_PROFILES,
